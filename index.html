@@ -211,7 +211,7 @@ details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;di
 <script src="lib/xlsx.full.min.js"></script>
 <script>
 {
-const CFG = Object.assign({geminiKey:'', model:'gemini-3.5-flash-lite', team:'ESG성과팀', place:'본사 인근 식당'}, window.APP_CONFIG || {});
+const CFG = Object.assign({proxyUrl:'', team:'ESG성과팀', place:'본사 인근 식당'}, window.APP_CONFIG || {});
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -405,7 +405,7 @@ document.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', 
 function tab(ai){ $('tDirect').setAttribute('aria-selected', !ai); $('tAi').setAttribute('aria-selected', ai); $('direct').hidden = ai; $('ai').hidden = !ai; }
 $('tDirect').addEventListener('click', () => tab(false));
 $('tAi').addEventListener('click', () => tab(true));
-$('tAi').hidden = !CFG.geminiKey;
+$('tAi').hidden = !CFG.proxyUrl;
 
 /* ---------- AI 초안 (Gemini) ---------- */
 const EX = `[예시1] 회의목적: 고객만족도 조사 대응
@@ -443,21 +443,9 @@ ${EX}
 회의목적: ${$('purpose').value.trim() || '(없음)'}
 메모: ${kw}`;
   try {
-    const API = 'https://generativelanguage.googleapis.com/v1beta/';
-    const H = {'Content-Type':'application/json', 'x-goog-api-key':CFG.geminiKey};
-    const call = model => fetch(`${API}models/${encodeURIComponent(model)}:generateContent`, {method:'POST', headers:H, body: JSON.stringify({contents:[{role:'user', parts:[{text:prompt}]}], generationConfig:{temperature:0.3}})});
-    let model = LS.get('mm-model', null) || CFG.model;
-    let r = await call(model);
-    if (r.status === 404) { // 모델 이름이 바뀐 경우: 쓸 수 있는 Flash 모델을 찾아 자동 전환
-      const lr = await fetch(`${API}models?pageSize=200`, {headers:H});
-      const ms = lr.ok ? ((await lr.json()).models || []) : [];
-      const ok = ms.filter(x => (x.supportedGenerationMethods || []).includes('generateContent') && /flash/.test(x.name) && !/image|tts|audio|live|preview|exp/.test(x.name)).map(x => x.name.replace(/^models\//, ''));
-      const pick = ok.find(n => /lite/.test(n)) || ok[0];
-      if (pick) { model = pick; LS.set('mm-model', pick); r = await call(pick); }
-    }
+    const r = await fetch(CFG.proxyUrl, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({prompt})});
     if (!r.ok) throw {status:r.status};
-    const data = await r.json();
-    const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+    const text = (await r.json()).text || '';
     const lines = text.split('\n').map(s => s.trim()).filter(s => /^(ㅇ|[-–−]|[·•∙*])/.test(s)).map(s => PREFIX[levelOf(s)] + stripMark(s));
     if (!lines.length) throw {empty:true};
     prevBody = $('body').value; $('aiUndo').hidden = false;
@@ -466,8 +454,7 @@ ${EX}
   } catch (err) {
     m.className = 'msg err';
     m.textContent = err && err.status === 429 ? '사용량이 많아요. 1분쯤 뒤에 다시 눌러 주세요.'
-      : err && (err.status === 400 || err.status === 403) ? 'AI 키 설정에 문제가 있어요. 관리자에게 알려 주세요.'
-      : err && err.status === 404 ? 'AI 모델 이름이 바뀌었어요. 관리자에게 알려 주세요.'
+      : err && (err.status === 400 || err.status === 403 || err.status === 502) ? 'AI 설정에 문제가 있어요. 관리자에게 알려 주세요.'
       : 'AI에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
   } finally { b.disabled = false; }
 });
