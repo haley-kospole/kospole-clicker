@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>회의록 딸깍</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#111111">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#111;--mute:#5c5c5c;--line:#dcdcdc;--field:#f4f4f4;--mint:#b8f5d0;--green:#1f9d5c;--red:#b3261e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "맑은 고딕","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+[hidden]{display:none!important}
+header{background:#111;color:#fff;padding:14px clamp(16px,3vw,32px);display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:26px;line-height:1.1}
+header .acts{display:flex;gap:8px;flex-wrap:wrap}
+.go{background:var(--mint);color:#08311c;border:0;border-radius:10px;padding:0 22px;min-height:46px;font-weight:700;font-size:17px;cursor:pointer}
+.go:disabled{opacity:.6;cursor:wait}
+.ghost{background:transparent;color:#fff;border:1px solid #555;border-radius:10px;padding:0 16px;min-height:46px;cursor:pointer}
+.ghost:hover{border-color:#fff}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;max-width:1280px;margin:0 auto;padding:22px clamp(16px,3vw,32px) 60px}
+@media(min-width:1000px){main{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)}}
+.form section{padding:16px 0;border-bottom:1px solid var(--line)}
+.form section:first-child{padding-top:0}
+h2{font-size:17px;margin:0 0 10px}
+label{display:block;font-size:14px;color:var(--mute);margin:0 0 4px}
+input[type=text],input[type=date],input[type=time],input[type=search],input[type=password],select,textarea{width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:16px;min-height:44px}
+textarea{resize:vertical;line-height:1.7}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.btn{background:var(--field);border:1px solid var(--line);border-radius:8px;min-height:42px;padding:0 14px;cursor:pointer}
+.btn:hover{border-color:var(--ink)}
+.small{font-size:13px;color:var(--mute)}
+.msg{font-size:14px;margin:8px 0 0;color:#0b5c33}
+.msg.err{color:var(--red)}
+/* 참석자 */
+.presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.preset{display:inline-flex;align-items:center;border:1px solid #111;border-radius:999px;overflow:hidden}
+.preset button{background:none;border:0;min-height:38px;padding:0 12px;cursor:pointer}
+.preset button+button{padding:0 10px;border-left:1px solid #ccc;color:var(--mute)}
+.preset button:first-child{font-weight:700}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.tools input{flex:1 1 180px}
+.groups{max-height:330px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.grp{margin-bottom:10px}
+.grp b{display:block;font-size:13px;color:var(--mute);font-weight:500;margin-bottom:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;min-height:38px;padding:0 14px;cursor:pointer;font-size:15px}
+.chip[aria-pressed=true]{background:var(--mint);border-color:#5fd896;color:#08311c;font-weight:700}
+.chip .x{margin-left:6px;color:var(--mute);font-weight:400}
+.inline{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.inline input{flex:1 1 200px}
+.sel{margin-top:10px;font-size:14px}
+.empty{color:var(--mute);font-size:14px;margin:4px 0}
+/* 회의내용 */
+.tabs{display:flex;gap:4px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.tab{background:none;border:0;border-bottom:3px solid transparent;min-height:42px;padding:0 14px;cursor:pointer;color:var(--mute)}
+.tab[aria-selected=true]{color:var(--ink);border-color:var(--green);font-weight:700}
+.marks{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center}
+.marks .btn{min-width:46px;font-weight:700}
+#body{min-height:250px}
+/* 기록 */
+details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;display:flex;align-items:center}
+.hist{list-style:none;margin:6px 0 0;padding:0;max-height:300px;overflow:auto}
+.hist li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.hist li span{flex:1}
+.file{position:relative;display:inline-flex;align-items:center}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+/* 미리보기 */
+.pv{align-self:start}
+@media(min-width:1000px){.pv{position:sticky;top:90px}}
+.pvhead{display:flex;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;font-size:14px}
+.frame{background:#e9e9e9;border-radius:12px;padding:14px;overflow:hidden}
+.scaler{transform-origin:0 0}
+.warn{color:var(--red)}
+/* ---- 회의록 시트 (A4, HWP 원본 치수) ---- */
+.sheet{width:210mm;min-height:297mm;background:#fff;color:#000;padding:22mm 21.3mm 15mm;font-family:"휴먼명조","HCR Batang","함초롬바탕","바탕",Batang,"Noto Serif CJK KR",serif;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.sheet.out{box-shadow:none;min-height:296mm}
+.sheet h1{font-family:"맑은 고딕","Malgun Gothic","Noto Sans CJK KR",sans-serif;font-size:26pt;font-weight:700;text-align:center;margin:0 0 10mm;letter-spacing:.9em;padding-left:.9em;line-height:1.2}
+.mt{width:167.4mm;border-collapse:collapse;table-layout:fixed;font-size:12pt;line-height:1.6}
+.mt th,.mt td{border:1px solid #000;padding:2mm 3mm;vertical-align:middle;text-align:left}
+.mt tr>*:first-child{border-left:0}.mt tr>*:last-child{border-right:0}
+.mt tr:first-child>*{border-top:2px solid #000}.mt tr:last-child>*{border-bottom:2px solid #000}
+.mt th{width:35.1mm;background:#e8e8e8;font-family:"맑은 고딕","Malgun Gothic","Noto Sans CJK KR",sans-serif;font-weight:700;font-size:12pt}
+.mt .h1{height:11.2mm}.mt .h2{height:38.3mm}.mt .h3{height:123.6mm}
+.jl{display:flex;justify-content:space-between;width:4.4em;margin:0 auto}
+.cnt{display:block;text-align:center;font-weight:400;margin-top:1mm}
+.mt td.top{vertical-align:top;padding-top:3mm}
+.ln{display:flex;margin:0 0 .4mm}
+.ln .mk{flex:none;width:1.15em}
+.ln .tx{flex:1;word-break:keep-all;overflow-wrap:anywhere}
+.ln.blank{height:.8em}
+.att p{margin:0;word-break:keep-all}
+</style>
+</head>
+<body>
+<header>
+  <h1>회의록 딸깍</h1>
+  <div class="acts">
+    <button class="ghost" type="button" id="newBtn">새로 쓰기</button>
+    <button class="ghost" type="button" id="installBtn" hidden>PC에 설치</button>
+    <button class="go" type="button" id="pdfBtn">PDF 저장</button>
+  </div>
+</header>
+
+<main>
+<div class="form">
+
+<section>
+  <h2>회의 개요</h2>
+  <label for="purpose">회의목적</label>
+  <input type="text" id="purpose" placeholder="예: 고객만족도 조사 대응">
+  <div class="row" style="margin-top:12px">
+    <div><label for="date">날짜</label><input type="date" id="date"></div>
+    <div><label for="time">시각</label><input type="time" id="time" value="18:30"></div>
+  </div>
+  <p class="small" id="dateOut" style="margin:6px 0 0"></p>
+  <div style="margin-top:12px"><label for="place">장소</label><input type="text" id="place"></div>
+</section>
+
+<section>
+  <h2>참석자 · 주재자</h2>
+  <div class="presets" id="presets"></div>
+  <div class="tools">
+    <input type="search" id="q" placeholder="이름·부서 검색" aria-label="참석자 검색">
+    <button class="btn" type="button" id="clearSel">선택 해제</button>
+  </div>
+  <div class="groups" id="groups"></div>
+  <div class="inline">
+    <input type="text" id="extIn" placeholder="명단에 없는 사람 추가: 소속 성명 직급" aria-label="명단에 없는 사람 추가">
+    <button class="btn" type="button" id="extAdd">추가</button>
+  </div>
+  <p class="small" style="margin:4px 0 0">추가한 사람은 ‘직접 추가’ 묶음에 계속 남아요.</p>
+  <p class="sel" id="selOut"></p>
+  <div class="inline" id="saveRow" hidden>
+    <input type="text" id="presetName" placeholder="자주 쓰는 명단 이름 (예: ESG팀 4인)" aria-label="자주 쓰는 명단 이름">
+    <button class="btn" type="button" id="presetSave" style="font-weight:700">이 구성 저장</button>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <div><label for="chair">주재자</label><select id="chair"></select></div>
+    <div style="align-self:end"><label style="display:flex;gap:8px;align-items:center;min-height:44px;color:var(--ink)"><input type="checkbox" id="showRank" checked style="width:20px;height:20px"> 명단에 직급 표기</label></div>
+  </div>
+</section>
+
+<section>
+  <h2>회의내용</h2>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tDirect" aria-selected="true" type="button">직접 입력</button>
+    <button class="tab" role="tab" id="tAi" aria-selected="false" type="button" hidden>키워드로 초안</button>
+  </div>
+  <div id="direct">
+    <div class="marks">
+      <button class="btn" type="button" data-lv="1" title="1단계 (한 칸 들여쓰기)">ㅇ</button>
+      <button class="btn" type="button" data-lv="2" title="2단계 (두 칸 들여쓰기)">-</button>
+      <button class="btn" type="button" data-lv="3" title="3단계 (세 칸 들여쓰기)">·</button>
+      <span class="small">줄 앞에 ㅇ, -, · → 자동 들여쓰기 · Tab 아래 단계 · Shift+Tab 위 단계 · Enter 같은 단계 이어쓰기</span>
+    </div>
+    <textarea id="body" spellcheck="false" placeholder="ㅇ 고객만족도 조사 대응&#10;- 고객만족도 조사 시행 관련 점검&#10;· 조사 대상별 안내사항 점검"></textarea>
+  </div>
+  <div id="ai" hidden>
+    <label for="kw">키워드·메모 (아무렇게나 적어도 됩니다)</label>
+    <textarea id="kw" rows="6" placeholder="예: 판매인/여자축구교실 만족도조사 안내사항, 표본 260명, 12/8 오전 시행 현업 전달, 결과 반영 개선 프로세스"></textarea>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+      <button class="btn" type="button" id="aiGo" style="font-weight:700">개조식으로 정리</button>
+      <button class="btn" type="button" id="aiUndo" hidden>이전 내용으로 되돌리기</button>
+    </div>
+    <p class="small">결과는 ‘직접 입력’ 칸에 들어가니 거기서 고치면 됩니다. 민감한 내용은 메모에 넣지 마세요(외부 AI로 전송됨).</p>
+  </div>
+  <p class="msg" id="aiMsg" role="status"></p>
+</section>
+
+<section>
+  <details id="histBox">
+    <summary>작성 기록</summary>
+    <p class="small" style="margin:0">PDF로 저장한 회의록이 이 PC에 최근 50건까지 남아요. 불러와서 고쳐 쓰면 됩니다.</p>
+    <ul class="hist" id="hist"></ul>
+  </details>
+</section>
+
+<section>
+  <details id="setBox">
+    <summary>설정 · 참석자 명단</summary>
+    <div class="row">
+      <div><label for="team">파일명 부서</label><input type="text" id="team"></div>
+      <div><label for="placeDef">장소 기본값</label><input type="text" id="placeDef"></div>
+    </div>
+    <p class="small" id="fnOut"></p>
+    <p class="small" id="rosterSrc" style="margin-top:12px"></p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <label class="btn file" for="xls" style="color:var(--ink);margin:0">엑셀 명단 올리기 (이 PC)<input type="file" id="xls" accept=".xlsx,.xls,.csv"></label>
+      <button class="btn" type="button" id="tplBtn">명단 양식 받기</button>
+      <button class="btn" type="button" id="resetRoster" hidden>공용 명단으로 되돌리기</button>
+    </div>
+    <p class="small">엑셀 열: 부서 · 성명 · 직급 (첫 행 제목). 올린 순서대로 나열되고 회의록 명단도 그 순서를 따릅니다.</p>
+    <p class="msg" id="rosterMsg" role="status"></p>
+  </details>
+</section>
+</div>
+
+<div class="pv">
+  <div class="pvhead"><b>미리보기 (A4)</b><span class="small" id="pvInfo"></span></div>
+  <div class="frame" id="frame"><div class="scaler" id="scaler"><div class="sheet" id="sheet"></div></div></div>
+  <p class="msg" id="pdfMsg" role="status"></p>
+</div>
+</main>
+
+<script src="config.js"></script>
+<script src="lib/html2pdf.bundle.min.js"></script>
+<script src="lib/xlsx.full.min.js"></script>
+<script>
+{
+const CFG = Object.assign({geminiKey:'', model:'gemini-3.5-flash-lite', team:'ESG성과팀', place:'본사 인근 식당'}, window.APP_CONFIG || {});
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS = {get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const DAYS = ['일','월','화','수','목','금','토'];
+const pad = n => String(n).padStart(2,'0');
+const pid = p => `${p.d||''}|${p.n||''}|${p.r||''}`;
+const fromId = id => { const [d,n,r] = id.split('|'); return {d,n,r}; };
+const full = p => [p.d,p.n,p.r].filter(Boolean).join(' ');
+
+let settings = Object.assign({team:CFG.team, place:CFG.place}, LS.get('mm-settings', {}));
+let shared = [];                          // roster.xlsx (공용)
+let local = LS.get('mm-roster-local', null); // 이 PC에서 올린 명단
+let mine = LS.get('mm-mine', []);          // 직접 추가한 사람
+let presets = LS.get('mm-presets', []);    // [{name, ids}]
+let history = LS.get('mm-history', []);    // [{at, fn, s}]
+let sel = [];                              // 선택 순서대로 id
+
+const base = () => local || shared;
+const people = () => [...base(), ...mine];
+function todayStr(){ const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`; }
+
+/* ---------- 상태 저장/불러오기 ---------- */
+function state(){ return {purpose:$('purpose').value, date:$('date').value, time:$('time').value, place:$('place').value, body:$('body').value, sel:[...sel], chair:$('chair').value, showRank:$('showRank').checked}; }
+function load(s){
+  $('purpose').value = s.purpose || ''; $('date').value = s.date || todayStr(); $('time').value = s.time || '18:30';
+  $('place').value = s.place ?? settings.place; $('body').value = s.body || '';
+  sel = Array.isArray(s.sel) ? s.sel.slice() : []; $('showRank').checked = s.showRank !== false;
+  renderGroups(); renderSel(s.chair); update();
+}
+
+/* ---------- 날짜·파일명 ---------- */
+function dateParts(){
+  const v = $('date').value; if (!v) return null;
+  const [y,m,d] = v.split('-').map(Number);
+  return {y,m,d,w:DAYS[new Date(y,m-1,d).getDay()]};
+}
+function dateText(){ const p = dateParts(); return p ? `${p.y}. ${p.m}. ${p.d}.(${p.w}) ${$('time').value || ''}`.trim() : ''; }
+function fileName(){
+  const p = dateParts(); const t = ($('team').value || '').trim() || '부서';
+  return `회의비(${t})_회의록 ${p ? String(p.y).slice(2) + pad(p.m) + pad(p.d) : ''}.pdf`;
+}
+
+/* ---------- 참석자 ---------- */
+function ordered(){
+  const idx = new Map(people().map((p,i) => [pid(p), i]));
+  return sel.slice().sort((a,b) => (idx.has(a) ? idx.get(a) : 1e6 + sel.indexOf(a)) - (idx.has(b) ? idx.get(b) : 1e6 + sel.indexOf(b))).map(fromId);
+}
+function listText(){
+  const g = new Map();
+  ordered().forEach(p => { if (!g.has(p.d)) g.set(p.d, []); g.get(p.d).push(p.n + ($('showRank').checked && p.r ? ' ' + p.r : '')); });
+  return [...g].map(([d,ns]) => (d ? d + ' ' : '') + ns.join(', ')).join(', ');
+}
+function renderPresets(){
+  $('presets').innerHTML = presets.length
+    ? '<span class="small">자주 쓰는 명단</span>' + presets.map((p,i) => `<span class="preset"><button type="button" data-pre="${i}" title="${esc(p.ids.map(id => fromId(id).n).join(', '))}">${esc(p.name)} (${p.ids.length})</button><button type="button" data-del="${i}" aria-label="${esc(p.name)} 삭제">✕</button></span>`).join('')
+    : '<span class="small">참석자를 고른 뒤 ‘이 구성 저장’을 누르면 자주 쓰는 명단으로 저장돼요.</span>';
+}
+function renderGroups(){
+  const q = $('q').value.trim(); const box = $('groups'); const on = new Set(sel);
+  const chip = (p, del) => `<button type="button" class="chip" data-id="${esc(pid(p))}" aria-pressed="${on.has(pid(p))}">${esc(del ? full(p) : p.n + (p.r ? ' ' + p.r : ''))}${del ? `<span class="x" data-rm="${esc(pid(p))}" title="목록에서 삭제">✕</span>` : ''}</button>`;
+  const g = new Map();
+  base().forEach(p => { if (q && !full(p).includes(q)) return; if (!g.has(p.d)) g.set(p.d, []); g.get(p.d).push(p); });
+  let html = [...g].map(([d,ps]) => `<div class="grp"><b>${esc(d || '소속 없음')}</b><div class="chips">${ps.map(p => chip(p)).join('')}</div></div>`).join('');
+  const m = mine.filter(p => !q || full(p).includes(q));
+  if (m.length) html += `<div class="grp"><b>직접 추가</b><div class="chips">${m.map(p => chip(p, true)).join('')}</div></div>`;
+  box.innerHTML = html || (base().length || mine.length ? '<p class="empty">검색 결과가 없어요.</p>' : '<p class="empty">명단이 없어요. 설정에서 엑셀 명단을 올리거나 아래에서 직접 추가하세요.</p>');
+}
+function renderSel(keepChair){
+  const ps = ordered();
+  $('selOut').innerHTML = ps.length ? `<b>${ps.length}명</b> · ${esc(listText())}` : '<span class="small">참석자를 눌러 선택하세요.</span>';
+  $('saveRow').hidden = !ps.length;
+  const cur = keepChair || $('chair').value;
+  $('chair').innerHTML = ps.map(p => `<option value="${esc(pid(p))}">${esc(full(p))}</option>`).join('') || '<option value="">(참석자 먼저 선택)</option>';
+  if (cur && ps.some(p => pid(p) === cur)) $('chair').value = cur;
+}
+document.addEventListener('click', e => {
+  const rm = e.target.closest('[data-rm]');
+  if (rm) { e.stopPropagation(); const id = rm.dataset.rm; mine = mine.filter(p => pid(p) !== id); LS.set('mm-mine', mine); sel = sel.filter(x => x !== id); renderGroups(); renderSel(); update(); return; }
+  const c = e.target.closest('.chip[data-id]');
+  if (c) { const id = c.dataset.id; sel = sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]; c.setAttribute('aria-pressed', sel.includes(id)); renderSel(); update(); return; }
+  const pr = e.target.closest('[data-pre]');
+  if (pr) { sel = presets[+pr.dataset.pre].ids.slice(); renderGroups(); renderSel(); update(); return; }
+  const dl = e.target.closest('[data-del]');
+  if (dl) { presets.splice(+dl.dataset.del, 1); LS.set('mm-presets', presets); renderPresets(); }
+});
+$('q').addEventListener('input', renderGroups);
+$('clearSel').addEventListener('click', () => { sel = []; renderGroups(); renderSel(); update(); });
+function addExt(){
+  const t = $('extIn').value.trim().split(/\s+/).filter(Boolean); if (!t.length) return;
+  const p = t.length >= 3 ? {d:t.slice(0,-2).join(' '), n:t[t.length-2], r:t[t.length-1]} : t.length === 2 ? {d:t[0], n:t[1], r:''} : {d:'', n:t[0], r:''};
+  if (!people().some(x => pid(x) === pid(p))) { mine.push(p); LS.set('mm-mine', mine); }
+  if (!sel.includes(pid(p))) sel.push(pid(p));
+  $('extIn').value = ''; renderGroups(); renderSel(); update();
+}
+$('extAdd').addEventListener('click', addExt);
+$('extIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addExt(); } });
+$('presetSave').addEventListener('click', () => {
+  const name = $('presetName').value.trim() || `명단 ${presets.length + 1}`;
+  const ids = ordered().map(pid);
+  const i = presets.findIndex(p => p.name === name);
+  if (i >= 0) presets[i].ids = ids; else presets.push({name, ids});
+  LS.set('mm-presets', presets); $('presetName').value = ''; renderPresets();
+});
+
+/* ---------- 회의내용 ---------- */
+function parse(text){
+  let last = 0;
+  return text.split('\n').map(raw => {
+    const s = raw.replace(/^[\s　]+/, '').replace(/\s+$/, '');
+    if (!s) return {blank:true};
+    let m;
+    if ((m = s.match(/^ㅇ\s*/))) { last = 1; return {lv:1, mk:'ㅇ', t:s.slice(m[0].length)}; }
+    if ((m = s.match(/^[-–−]\s*/))) { last = 2; return {lv:2, mk:'-', t:s.slice(m[0].length)}; }
+    if ((m = s.match(/^[·•∙*]\s*/))) { last = 3; return {lv:3, mk:'·', t:s.slice(m[0].length)}; }
+    return {lv:last, mk:'', t:s, cont:true};
+  });
+}
+const SP = 0.55; // 한 칸 ≈ 0.55em
+function bodyHTML(){
+  const ls = parse($('body').value); while (ls.length && ls[ls.length-1].blank) ls.pop();
+  return ls.map(l => l.blank ? '<div class="ln blank"></div>'
+    : `<div class="ln" style="margin-left:${l.lv * SP + (l.cont && l.lv ? 1.15 : 0)}em">${l.mk ? `<span class="mk">${esc(l.mk)}</span>` : ''}<span class="tx">${esc(l.t)}</span></div>`).join('');
+}
+
+/* ---------- 시트 ---------- */
+const jl = s => `<span class="jl">${[...s].map(c => `<span>${esc(c)}</span>`).join('')}</span>`;
+function sheetHTML(){
+  const ps = ordered(); const n = ps.length;
+  const ch = ps.find(p => pid(p) === $('chair').value);
+  return `<h1>회의록</h1>
+<table class="mt">
+<tr class="h1"><th>${jl('회의목적')}</th><td>${esc($('purpose').value.trim())}</td></tr>
+<tr class="h1"><th>${jl('일시')}</th><td>${esc(dateText())}</td></tr>
+<tr class="h1"><th>${jl('장소')}</th><td>${esc($('place').value.trim())}</td></tr>
+<tr class="h1"><th>${jl('주재자')}</th><td>${esc(ch ? full(ch) : '')}</td></tr>
+<tr class="h2"><th>${jl('참석자')}<span class="cnt">( ${n} 명)</span></th><td class="att"><p>인원: 총 ${n}명</p><p>명단: ${esc(listText())}</p></td></tr>
+<tr class="h3"><th>${jl('회의내용')}</th><td class="top">${bodyHTML()}</td></tr>
+</table>`;
+}
+function fit(){
+  const sh = $('sheet'); const s = Math.min(1, ($('frame').clientWidth - 28) / sh.offsetWidth);
+  $('scaler').style.transform = `scale(${s})`;
+  $('frame').style.height = (sh.offsetHeight * s + 28) + 'px';
+}
+const ro = new ResizeObserver(fit); ro.observe($('frame'));
+let saveT;
+function update(){
+  $('sheet').innerHTML = sheetHTML();
+  $('dateOut').textContent = dateText() ? '표기: ' + dateText() : '';
+  $('fnOut').textContent = '파일명: ' + fileName();
+  const over = $('sheet').offsetHeight > $('sheet').offsetWidth * 297 / 210 + 2;
+  $('pvInfo').innerHTML = over ? '<span class="warn">1쪽을 넘어요 · 내용을 줄이면 한 장에 맞습니다</span>' : esc(fileName());
+  fit();
+  clearTimeout(saveT); saveT = setTimeout(() => LS.set('mm-draft', state()), 300);
+}
+['purpose','date','time','place','body'].forEach(id => $(id).addEventListener('input', update));
+$('chair').addEventListener('change', update);
+$('showRank').addEventListener('change', () => { renderSel(); update(); });
+$('purpose').addEventListener('change', () => {
+  const p = $('purpose').value.trim();
+  if (p && !$('body').value.trim()) { $('body').value = ' ㅇ ' + p + '\n  - '; update(); }
+});
+
+/* ---------- 편집기 들여쓰기 ---------- */
+const PREFIX = {0:'', 1:' ㅇ ', 2:'  - ', 3:'   · '};
+function lineAt(ta){ const v = ta.value, p = ta.selectionStart; const s = v.lastIndexOf('\n', p - 1) + 1; let e = v.indexOf('\n', p); if (e < 0) e = v.length; return {s, e, text:v.slice(s, e)}; }
+function levelOf(t){ const s = t.replace(/^[\s　]+/, ''); return /^ㅇ/.test(s) ? 1 : /^[-–−]/.test(s) ? 2 : /^[·•∙*]/.test(s) ? 3 : 0; }
+function stripMark(t){ return t.replace(/^[\s　]*(ㅇ|[-–−]|[·•∙*])?\s*/, ''); }
+function replaceRange(ta, s, e, str, caret){
+  ta.focus(); ta.setSelectionRange(s, e);
+  let ok = false; try { ok = document.execCommand('insertText', false, str); } catch(_) {}
+  if (!ok) ta.setRangeText(str, s, e, 'end');
+  if (caret != null) ta.setSelectionRange(caret, caret);
+  update();
+}
+function setLevel(ta, lv){ const L = lineAt(ta); const str = PREFIX[lv] + stripMark(L.text); replaceRange(ta, L.s, L.e, str, L.s + str.length); }
+$('body').addEventListener('keydown', e => {
+  const ta = e.target;
+  if (e.key === 'Tab') { e.preventDefault(); const lv = levelOf(lineAt(ta).text); setLevel(ta, e.shiftKey ? Math.max(lv ? 1 : 0, lv - 1) : Math.min(3, lv + 1)); }
+  else if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    const L = lineAt(ta); const lv = levelOf(L.text);
+    if (!lv || ta.selectionStart !== ta.selectionEnd) return;
+    e.preventDefault();
+    if (!stripMark(L.text).trim()) { replaceRange(ta, L.s, L.e, '', L.s); return; }
+    const str = '\n' + PREFIX[lv]; const p = ta.selectionStart; replaceRange(ta, p, p, str, p + str.length);
+  }
+});
+document.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', () => setLevel($('body'), +b.dataset.lv)));
+
+/* ---------- 탭 ---------- */
+function tab(ai){ $('tDirect').setAttribute('aria-selected', !ai); $('tAi').setAttribute('aria-selected', ai); $('direct').hidden = ai; $('ai').hidden = !ai; }
+$('tDirect').addEventListener('click', () => tab(false));
+$('tAi').addEventListener('click', () => tab(true));
+$('tAi').hidden = !CFG.geminiKey;
+
+/* ---------- AI 초안 (Gemini) ---------- */
+const EX = `[예시1] 회의목적: 고객만족도 조사 대응
+ㅇ 고객만족도 조사 대응
+- 고객만족도 조사 시행 관련 점검
+· 판매인, 여자축구 교실 참여자 만족도 조사 대상별 시행 관련 안내사항 점검
+· 모집단 및 조사대상 표본수(260명) 점검
+· 12월 8일(화) 오전 조사시행 관련 내용 현업부서 전달
+- 만족도 조사 환류계획
+· 만족도 조사 결과를 반영한 고객서비스 개선 프로세스 논의
+
+[예시2] 회의목적: 경영실적평가 지표 재검토
+ㅇ 경영실적평가 지표 재검토
+- 경영평가 평가단 검토의견 확인
+· 평가단 제시의견 검토 및 원인분석
+· 평가지표 부적절 의견 지표 중 수용요구/재설계 항목 분류
+- 평가항목 수용 요구 항목 대응 마련
+- 평가 지표 재설계 방안 논의
+· 투표권 발매 시스템 가동률 대체 지표 검토
+· 목표부여(편차)방식 적용 방안 수립`;
+let prevBody = null;
+$('aiGo').addEventListener('click', async () => {
+  const kw = $('kw').value.trim(); const m = $('aiMsg'); m.className = 'msg';
+  if (!kw) { m.className = 'msg err'; m.textContent = '키워드를 먼저 적어 주세요.'; return; }
+  const b = $('aiGo'); b.disabled = true; m.textContent = '정리하는 중…';
+  const prompt = `공공기관 회의비 집행 증빙용 회의록의 '회의내용' 칸을 개조식으로 작성한다.
+규칙:
+- 각 줄은 반드시 "ㅇ ", "- ", "· " 중 하나로 시작한다. ㅇ=대주제(보통 1~2개), -=세부 항목, ·=구체 내용.
+- 문장은 "~ 점검", "~ 논의", "~ 검토", "~ 마련", "~ 수립"처럼 명사형으로 끝내고 마침표를 쓰지 않는다.
+- 메모에 없는 사실(숫자, 날짜, 기관명)을 지어내지 않는다. 메모의 숫자와 날짜는 그대로 쓴다.
+- 전체 6~12줄. 설명, 머리말, 코드블록 없이 회의내용 줄만 출력한다.
+
+${EX}
+
+회의목적: ${$('purpose').value.trim() || '(없음)'}
+메모: ${kw}`;
+  try {
+    const API = 'https://generativelanguage.googleapis.com/v1beta/';
+    const H = {'Content-Type':'application/json', 'x-goog-api-key':CFG.geminiKey};
+    const call = model => fetch(`${API}models/${encodeURIComponent(model)}:generateContent`, {method:'POST', headers:H, body: JSON.stringify({contents:[{role:'user', parts:[{text:prompt}]}], generationConfig:{temperature:0.3}})});
+    let model = LS.get('mm-model', null) || CFG.model;
+    let r = await call(model);
+    if (r.status === 404) { // 모델 이름이 바뀐 경우: 쓸 수 있는 Flash 모델을 찾아 자동 전환
+      const lr = await fetch(`${API}models?pageSize=200`, {headers:H});
+      const ms = lr.ok ? ((await lr.json()).models || []) : [];
+      const ok = ms.filter(x => (x.supportedGenerationMethods || []).includes('generateContent') && /flash/.test(x.name) && !/image|tts|audio|live|preview|exp/.test(x.name)).map(x => x.name.replace(/^models\//, ''));
+      const pick = ok.find(n => /lite/.test(n)) || ok[0];
+      if (pick) { model = pick; LS.set('mm-model', pick); r = await call(pick); }
+    }
+    if (!r.ok) throw {status:r.status};
+    const data = await r.json();
+    const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+    const lines = text.split('\n').map(s => s.trim()).filter(s => /^(ㅇ|[-–−]|[·•∙*])/.test(s)).map(s => PREFIX[levelOf(s)] + stripMark(s));
+    if (!lines.length) throw {empty:true};
+    prevBody = $('body').value; $('aiUndo').hidden = false;
+    $('body').value = lines.join('\n'); update(); tab(false);
+    m.textContent = '초안을 넣었어요. 고칠 부분만 고치면 됩니다.';
+  } catch (err) {
+    m.className = 'msg err';
+    m.textContent = err && err.status === 429 ? '사용량이 많아요. 1분쯤 뒤에 다시 눌러 주세요.'
+      : err && (err.status === 400 || err.status === 403) ? 'AI 키 설정에 문제가 있어요. 관리자에게 알려 주세요.'
+      : err && err.status === 404 ? 'AI 모델 이름이 바뀌었어요. 관리자에게 알려 주세요.'
+      : 'AI에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+  } finally { b.disabled = false; }
+});
+$('aiUndo').addEventListener('click', () => { if (prevBody == null) return; $('body').value = prevBody; prevBody = null; $('aiUndo').hidden = true; update(); tab(false); });
+
+/* ---------- PDF ---------- */
+$('pdfBtn').addEventListener('click', async () => {
+  const msg = $('pdfMsg'); msg.className = 'msg';
+  const miss = [];
+  if (!$('purpose').value.trim()) miss.push('회의목적');
+  if (!dateParts()) miss.push('날짜');
+  if (!sel.length) miss.push('참석자');
+  if (!$('body').value.trim()) miss.push('회의내용');
+  if (miss.length) { msg.className = 'msg err'; msg.textContent = miss.join(', ') + '을(를) 채워 주세요.'; return; }
+  const btn = $('pdfBtn'); btn.disabled = true; btn.textContent = '만드는 중…';
+  try {
+    if (document.fonts) await document.fonts.ready;
+    const el = document.createElement('div'); el.className = 'sheet out'; el.innerHTML = sheetHTML();
+    await html2pdf().set({margin:0, filename:fileName(), image:{type:'jpeg', quality:0.96}, html2canvas:{scale:3, backgroundColor:'#ffffff', scrollX:0, scrollY:0}, jsPDF:{unit:'mm', format:'a4', orientation:'portrait'}, pagebreak:{mode:['avoid-all']}}).from(el).save();
+    history = [{at: Date.now(), fn: fileName(), s: state()}, ...history.filter(h => h.fn !== fileName())].slice(0, 50);
+    LS.set('mm-history', history); renderHist();
+    msg.textContent = fileName() + ' 저장했어요. (다운로드 폴더)';
+  } catch (err) { msg.className = 'msg err'; msg.textContent = 'PDF를 만들지 못했어요. 다시 눌러 주세요.'; }
+  finally { btn.disabled = false; btn.textContent = 'PDF 저장'; }
+});
+
+/* ---------- 작성 기록 ---------- */
+function renderHist(){
+  $('hist').innerHTML = history.length ? history.map((h,i) => `<li><span>${esc(h.fn.replace(/\.pdf$/,''))}<br><span class="small">${esc(h.s.purpose)}</span></span><button class="btn" type="button" data-h="${i}">불러오기</button></li>`).join('') : '<li><span class="small">아직 없어요.</span></li>';
+}
+$('hist').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; load(history[+b.dataset.h].s); window.scrollTo({top:0}); });
+
+/* ---------- 새로 쓰기 ---------- */
+let armT;
+$('newBtn').addEventListener('click', () => {
+  const b = $('newBtn');
+  if (!b.dataset.arm) { b.dataset.arm = '1'; b.textContent = '한 번 더 누르면 비워져요'; armT = setTimeout(() => { delete b.dataset.arm; b.textContent = '새로 쓰기'; }, 3000); return; }
+  clearTimeout(armT); delete b.dataset.arm; b.textContent = '새로 쓰기';
+  load({place: settings.place, showRank: $('showRank').checked}); $('kw').value = '';
+});
+
+/* ---------- 설정 ---------- */
+$('team').value = settings.team; $('placeDef').value = settings.place;
+['team','placeDef'].forEach(id => $(id).addEventListener('input', () => { settings = {team:$('team').value.trim(), place:$('placeDef').value.trim()}; LS.set('mm-settings', settings); update(); }));
+
+/* ---------- 명단 엑셀 ---------- */
+function parseRoster(buf){
+  const wb = XLSX.read(buf, {type:'array'});
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, defval:''}).map(r => r.map(c => String(c).trim()));
+  const h = rows.findIndex(r => r.some(c => /성명|이름/.test(c)));
+  let ci = {d:0, n:1, r:2};
+  if (h >= 0) { const R = rows[h]; const f = re => R.findIndex(c => re.test(c)); ci = {d:f(/부서|소속|팀/), n:f(/성명|이름/), r:f(/직급|직위|직책/)}; }
+  return rows.slice(h + 1).map(r => ({d: ci.d >= 0 ? r[ci.d] : '', n: r[ci.n] || '', r: ci.r >= 0 ? r[ci.r] : ''})).filter(p => p.n);
+}
+function rosterInfo(){
+  $('rosterSrc').textContent = local ? `현재 명단: 이 PC에서 올린 명단 ${local.length}명` : shared.length ? `현재 명단: 공용 명단 ${shared.length}명` : '현재 명단: 없음';
+  $('resetRoster').hidden = !(local && shared.length);
+}
+$('xls').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return; const m = $('rosterMsg');
+  try {
+    const list = parseRoster(await f.arrayBuffer());
+    if (!list.length) throw new Error('이름이 있는 행을 찾지 못했어요');
+    local = list; LS.set('mm-roster-local', local);
+    m.className = 'msg'; m.textContent = `${f.name} · ${list.length}명 반영`;
+    renderGroups(); renderSel(); update(); rosterInfo();
+  } catch (err) { m.className = 'msg err'; m.textContent = '명단을 읽지 못했어요: ' + (err.message || err); }
+  e.target.value = '';
+});
+$('resetRoster').addEventListener('click', () => { local = null; try { localStorage.removeItem('mm-roster-local'); } catch(_) {} renderGroups(); renderSel(); update(); rosterInfo(); });
+$('tplBtn').addEventListener('click', () => {
+  const src = base();
+  const aoa = [['부서','성명','직급'], ...(src.length ? src.map(p => [p.d, p.n, p.r]) : [['ESG성과팀','홍길동','과장']])];
+  const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [{wch:16},{wch:10},{wch:8}];
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '명단');
+  XLSX.writeFile(wb, 'roster.xlsx');
+});
+
+/* ---------- PC에 설치 ---------- */
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });
+$('installBtn').addEventListener('click', async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('installBtn').hidden = true; });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/* ---------- 시작 ---------- */
+renderPresets(); renderHist();
+const draft = LS.get('mm-draft', null);
+load(draft || {place: settings.place, date: todayStr()});
+if (draft && draft.date !== todayStr() && !draft.purpose && !draft.body) $('date').value = todayStr();
+update(); rosterInfo();
+if (document.fonts) document.fonts.ready.then(update);
+fetch('roster.xlsx', {cache:'no-cache'}).then(r => r.ok ? r.arrayBuffer() : null).then(buf => {
+  if (!buf) return; shared = parseRoster(buf);
+  renderGroups(); renderSel($('chair').value || (draft && draft.chair)); update(); rosterInfo();
+}).catch(() => {});
+}
+</script>
+</body>
+</html>
