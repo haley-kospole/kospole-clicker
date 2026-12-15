@@ -53,10 +53,15 @@ textarea{resize:vertical;line-height:1.7}
 .inline{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .inline input{flex:1 1 200px}
 .sel{margin-top:10px;font-size:14px}
+.tip{background:#eafbf1;border:1px solid #9be6bd;border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.tip p{margin:4px 0 10px;font-size:14px;color:#2f4a3b}
+.tip .btn{background:#fff}
 .empty{color:var(--mute);font-size:14px;margin:4px 0}
 /* 회의내용 */
 .tabs{display:flex;gap:4px;margin-bottom:10px;border-bottom:1px solid var(--line)}
 .tab{background:none;border:0;border-bottom:3px solid transparent;min-height:42px;padding:0 14px;cursor:pointer;color:var(--mute)}
+.tab:disabled{cursor:not-allowed;color:#9a9a9a}
+.tab .dev{font-size:12px;background:#eee;color:#666;border-radius:999px;padding:2px 8px;margin-left:4px;font-weight:400}
 .tab[aria-selected=true]{color:var(--ink);border-color:var(--green);font-weight:700}
 .marks{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center}
 .marks .btn{min-width:46px;font-weight:700}
@@ -111,7 +116,7 @@ details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;di
 <section>
   <h2>회의 개요</h2>
   <label for="purpose">회의목적</label>
-  <input type="text" id="purpose" placeholder="예: 고객만족도 조사 대응">
+  <input type="text" id="purpose" placeholder="예: 경영실적평가 지표 재검토">
   <div class="row" style="margin-top:12px">
     <div><label for="date">날짜</label><input type="date" id="date"></div>
     <div><label for="time">시각</label><input type="time" id="time" value="18:30"></div>
@@ -122,6 +127,14 @@ details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;di
 
 <section>
   <h2>참석자 · 주재자</h2>
+  <div class="tip" id="rosterTip">
+    <b>처음이라면: 우리 팀 명단을 올려 주세요</b>
+    <p>기본 명단은 예시예요. 아래 양식을 받아 우리 팀 부서·성명·직급을 채운 뒤 올리면 이 PC에 저장되어 계속 쓸 수 있어요. 설정에서 <b>파일명 부서</b>도 우리 팀으로 바꿔 주세요.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn" type="button" id="tplBtn2">① 명단 양식 받기</button>
+      <label class="btn file" for="xls" style="color:var(--ink);margin:0;font-weight:700">② 우리 팀 명단 올리기</label>
+    </div>
+  </div>
   <div class="presets" id="presets"></div>
   <div class="tools">
     <input type="search" id="q" placeholder="이름·부서 검색" aria-label="참석자 검색">
@@ -148,7 +161,7 @@ details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;di
   <h2>회의내용</h2>
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" id="tDirect" aria-selected="true" type="button">직접 입력</button>
-    <button class="tab" role="tab" id="tAi" aria-selected="false" type="button" hidden>키워드로 초안</button>
+    <button class="tab" role="tab" id="tAi" aria-selected="false" type="button" disabled title="개발 중입니다">키워드로 초안 <span class="dev">개발 중입니다</span></button>
   </div>
   <div id="direct">
     <div class="marks">
@@ -157,7 +170,7 @@ details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;di
       <button class="btn" type="button" data-lv="3" title="3단계 (세 칸 들여쓰기)">·</button>
       <span class="small">줄 앞에 ㅇ, -, · → 자동 들여쓰기 · Tab 아래 단계 · Shift+Tab 위 단계 · Enter 같은 단계 이어쓰기</span>
     </div>
-    <textarea id="body" spellcheck="false" placeholder="ㅇ 고객만족도 조사 대응&#10;- 고객만족도 조사 시행 관련 점검&#10;· 조사 대상별 안내사항 점검"></textarea>
+    <textarea id="body" spellcheck="false" placeholder="ㅇ 경영실적평가 지표 재검토&#10;- 경영평가 평가단 검토의견 확인&#10;· 평가단 제시의견 검토 및 원인분석&#10;· 평가지표 부적절 의견 지표 중 수용요구/재설계 항목 분류"></textarea>
   </div>
   <div id="ai" hidden>
     <label for="kw">키워드·메모 (아무렇게나 적어도 됩니다)</label>
@@ -189,7 +202,7 @@ details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;di
     <p class="small" id="fnOut"></p>
     <p class="small" id="rosterSrc" style="margin-top:12px"></p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <label class="btn file" for="xls" style="color:var(--ink);margin:0">엑셀 명단 올리기 (이 PC)<input type="file" id="xls" accept=".xlsx,.xls,.csv"></label>
+      <label class="btn file" for="xls" style="color:var(--ink);margin:0">엑셀 명단 올리기 (이 PC)</label>
       <button class="btn" type="button" id="tplBtn">명단 양식 받기</button>
       <button class="btn" type="button" id="resetRoster" hidden>공용 명단으로 되돌리기</button>
     </div>
@@ -206,6 +219,7 @@ details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;di
 </div>
 </main>
 
+<input type="file" id="xls" accept=".xlsx,.xls,.csv" style="position:absolute;opacity:0;width:1px;height:1px;left:-9999px">
 <script src="config.js"></script>
 <script src="lib/html2pdf.bundle.min.js"></script>
 <script src="lib/xlsx.full.min.js"></script>
@@ -405,7 +419,7 @@ document.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', 
 function tab(ai){ $('tDirect').setAttribute('aria-selected', !ai); $('tAi').setAttribute('aria-selected', ai); $('direct').hidden = ai; $('ai').hidden = !ai; }
 $('tDirect').addEventListener('click', () => tab(false));
 $('tAi').addEventListener('click', () => tab(true));
-$('tAi').hidden = !CFG.proxyUrl;
+// 키워드로 초안: 개발 중 — 열려면 tAi의 disabled를 지우세요
 
 /* ---------- AI 초안 (Gemini) ---------- */
 const EX = `[예시1] 회의목적: 고객만족도 조사 대응
@@ -512,6 +526,7 @@ function parseRoster(buf){
 function rosterInfo(){
   $('rosterSrc').textContent = local ? `현재 명단: 이 PC에서 올린 명단 ${local.length}명` : shared.length ? `현재 명단: 공용 명단 ${shared.length}명` : '현재 명단: 없음';
   $('resetRoster').hidden = !(local && shared.length);
+  $('rosterTip').hidden = !!local;
 }
 $('xls').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return; const m = $('rosterMsg');
@@ -525,13 +540,15 @@ $('xls').addEventListener('change', async e => {
   e.target.value = '';
 });
 $('resetRoster').addEventListener('click', () => { local = null; try { localStorage.removeItem('mm-roster-local'); } catch(_) {} renderGroups(); renderSel(); update(); rosterInfo(); });
-$('tplBtn').addEventListener('click', () => {
+function tplDownload(){
   const src = base();
   const aoa = [['부서','성명','직급'], ...(src.length ? src.map(p => [p.d, p.n, p.r]) : [['ESG성과팀','홍길동','과장']])];
   const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = [{wch:16},{wch:10},{wch:8}];
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '명단');
-  XLSX.writeFile(wb, 'roster.xlsx');
-});
+  XLSX.writeFile(wb, '회의록 참석자 명단 양식.xlsx');
+}
+$('tplBtn').addEventListener('click', tplDownload);
+$('tplBtn2').addEventListener('click', tplDownload);
 
 /* ---------- PC에 설치 ---------- */
 let installEvt = null;
