@@ -98,6 +98,7 @@ details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;di
 .ln .tx{flex:1;word-break:keep-all;overflow-wrap:anywhere}
 .ln.blank{height:.8em}
 .att p{margin:0;word-break:keep-all}
+.att .hang{display:flex}.att .hang>span:first-child{flex:none;white-space:pre}
 </style>
 </head>
 <body>
@@ -361,7 +362,7 @@ function sheetHTML(){
 <tr class="h1"><th>${jl('일시')}</th><td>${esc(dateText())}</td></tr>
 <tr class="h1"><th>${jl('장소')}</th><td>${esc($('place').value.trim())}</td></tr>
 <tr class="h1"><th>${jl('주재자')}</th><td>${esc(ch ? full(ch) : '')}</td></tr>
-<tr class="h2"><th>${jl('참석자')}<span class="cnt">( ${n} 명)</span></th><td class="att"><p>인원: 총 ${n}명</p><p>명단: ${esc(listText())}</p></td></tr>
+<tr class="h2"><th>${jl('참석자')}<span class="cnt">( ${n} 명)</span></th><td class="att"><p>인원: 총 ${n}명</p><p class="hang"><span>명단:&nbsp;</span><span>${esc(listText())}</span></p></td></tr>
 <tr class="h3"><th>${jl('회의내용')}</th><td class="top">${bodyHTML()}</td></tr>
 </table>`;
 }
