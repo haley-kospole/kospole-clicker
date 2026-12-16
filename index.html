@@ -75,6 +75,15 @@ textarea{resize:vertical;line-height:1.7}
 #body{min-height:250px}
 /* 기록 */
 details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;display:flex;align-items:center}
+details summary{list-style:none;gap:4px}
+details summary::-webkit-details-marker{display:none}
+.tog{margin-left:auto;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:0 12px;min-height:36px;font-size:14px;font-weight:500;color:var(--ink);background:var(--field)}
+.tog::before{content:'펼치기'}
+.tog::after{content:'';width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px)}
+details[open] .tog::before{content:'접기'}
+details[open] .tog::after{transform:rotate(-135deg) translate(-2px,-1px)}
+details summary:hover .tog{border-color:var(--ink)}
+details[open] summary{margin-bottom:8px}
 .hist{list-style:none;margin:6px 0 0;padding:0;max-height:300px;overflow:auto}
 .hist li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .hist li span{flex:1}
@@ -138,6 +147,25 @@ details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;di
 </section>
 
 <section>
+  <details id="setBox">
+    <summary>설정 · 참석자 명단<span class="tog"></span></summary>
+    <div class="row">
+      <div><label for="team">파일명 부서</label><input type="text" id="team"></div>
+      <div><label for="placeDef">장소 기본값</label><input type="text" id="placeDef"></div>
+    </div>
+    <p class="small" id="fnOut"></p>
+    <p class="small" id="rosterSrc" style="margin-top:12px"></p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <label class="btn file" for="xls" style="color:var(--ink);margin:0">엑셀 명단 올리기 (이 PC)</label>
+      <button class="btn" type="button" id="tplBtn">명단 양식 받기</button>
+      <button class="btn" type="button" id="resetRoster" hidden>공용 명단으로 되돌리기</button>
+    </div>
+    <p class="small">엑셀 열: 부서 · 성명 · 직급 (첫 행 제목). 올린 순서대로 나열되고 회의록 명단도 그 순서를 따릅니다.</p>
+    <p class="msg" id="rosterMsg" role="status"></p>
+  </details>
+</section>
+
+<section>
   <h2>참석자 · 주재자</h2>
   <div class="tip" id="rosterTip">
     <b>처음이라면: 우리 팀 명단을 올려 주세요</b>
@@ -173,7 +201,7 @@ details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;di
   <h2>회의내용</h2>
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" id="tDirect" aria-selected="true" type="button">직접 입력</button>
-    <button class="tab" role="tab" id="tAi" aria-selected="false" type="button" disabled title="개발 중입니다">키워드로 초안</button>
+    <button class="tab" role="tab" id="tAi" aria-selected="false" type="button" hidden>말로 쓰고 정리</button>
   </div>
   <div id="direct">
     <div class="marks">
@@ -185,8 +213,8 @@ details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;di
     <textarea id="body" spellcheck="false" placeholder="ㅇ 경영실적평가 지표 재검토&#10;- 경영평가 평가단 검토의견 확인&#10;· 평가단 제시의견 검토 및 원인분석&#10;· 평가지표 부적절 의견 지표 중 수용요구/재설계 항목 분류"></textarea>
   </div>
   <div id="ai" hidden>
-    <label for="kw">키워드·메모 (아무렇게나 적어도 됩니다)</label>
-    <textarea id="kw" rows="6" placeholder="예: 판매인/여자축구교실 만족도조사 안내사항, 표본 260명, 12/8 오전 시행 현업 전달, 결과 반영 개선 프로세스"></textarea>
+    <label for="kw">회의에서 나온 얘기를 말하듯이 적어 주세요. 키워드만 적어도 됩니다.</label>
+    <textarea id="kw" rows="7" maxlength="3000" placeholder="예: 오늘 고객만족도 조사 얘기했는데요, 판매인이랑 여자축구교실 참여자 대상으로 하기로 했고 표본은 260명 정도로 잡았어요. 12월 8일 화요일 오전에 조사 시작한다고 현업부서에 알려주기로 했고, 결과 나오면 반영해서 서비스 개선하는 절차도 만들어보자고 했어요."></textarea>
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
       <button class="btn" type="button" id="aiGo" style="font-weight:700">개조식으로 정리</button>
       <button class="btn" type="button" id="aiUndo" hidden>이전 내용으로 되돌리기</button>
@@ -198,30 +226,12 @@ details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;di
 
 <section>
   <details id="histBox">
-    <summary>작성 기록&nbsp;<span class="small" id="histCount" style="font-weight:400"></span></summary>
+    <summary>작성 기록&nbsp;<span class="small" id="histCount" style="font-weight:400"></span><span class="tog"></span></summary>
     <p class="small" style="margin:0">PDF로 저장한 회의록이 이 PC에 최근 50건까지 남아요. 불러와서 고쳐 쓰고, 필요 없는 건 삭제하세요(삭제 → 삭제 확인).</p>
     <ul class="hist" id="hist"></ul>
   </details>
 </section>
 
-<section>
-  <details id="setBox">
-    <summary>설정 · 참석자 명단</summary>
-    <div class="row">
-      <div><label for="team">파일명 부서</label><input type="text" id="team"></div>
-      <div><label for="placeDef">장소 기본값</label><input type="text" id="placeDef"></div>
-    </div>
-    <p class="small" id="fnOut"></p>
-    <p class="small" id="rosterSrc" style="margin-top:12px"></p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <label class="btn file" for="xls" style="color:var(--ink);margin:0">엑셀 명단 올리기 (이 PC)</label>
-      <button class="btn" type="button" id="tplBtn">명단 양식 받기</button>
-      <button class="btn" type="button" id="resetRoster" hidden>공용 명단으로 되돌리기</button>
-    </div>
-    <p class="small">엑셀 열: 부서 · 성명 · 직급 (첫 행 제목). 올린 순서대로 나열되고 회의록 명단도 그 순서를 따릅니다.</p>
-    <p class="msg" id="rosterMsg" role="status"></p>
-  </details>
-</section>
 </div>
 
 <div class="pv">
@@ -237,7 +247,7 @@ details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;di
 <script src="lib/xlsx.full.min.js"></script>
 <script>
 {
-const CFG = Object.assign({version:'v1.1', released:'2026.12.16', proxyUrl:'', team:'ESG성과팀', place:'본사 인근 식당'}, window.APP_CONFIG || {});
+const CFG = Object.assign({version:'v1.2', released:'2026.12.16', proxyUrl:'', team:'ESG성과팀', place:'본사 인근 식당'}, window.APP_CONFIG || {});
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -431,7 +441,7 @@ document.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', 
 function tab(ai){ $('tDirect').setAttribute('aria-selected', !ai); $('tAi').setAttribute('aria-selected', ai); $('direct').hidden = ai; $('ai').hidden = !ai; }
 $('tDirect').addEventListener('click', () => tab(false));
 $('tAi').addEventListener('click', () => tab(true));
-// 키워드로 초안: 개발 중 — 열려면 tAi의 disabled를 지우세요
+$('tAi').hidden = !CFG.proxyUrl;
 
 /* ---------- AI 초안 (Gemini) ---------- */
 const EX = `[예시1] 회의목적: 고객만족도 조사 대응
@@ -455,13 +465,15 @@ const EX = `[예시1] 회의목적: 고객만족도 조사 대응
 let prevBody = null;
 $('aiGo').addEventListener('click', async () => {
   const kw = $('kw').value.trim(); const m = $('aiMsg'); m.className = 'msg';
-  if (!kw) { m.className = 'msg err'; m.textContent = '키워드를 먼저 적어 주세요.'; return; }
+  if (!kw) { m.className = 'msg err'; m.textContent = '회의 내용을 먼저 적어 주세요.'; return; }
   const b = $('aiGo'); b.disabled = true; m.textContent = '정리하는 중…';
   const prompt = `공공기관 회의비 집행 증빙용 회의록의 '회의내용' 칸을 개조식으로 작성한다.
+입력 메모는 구어체·대화체·키워드 나열·두서없는 메모일 수 있다. 말투와 군더더기(~했는데요, ~하기로 했고, 음, 그리고 등)는 버리고 논의·결정된 내용만 뽑아 정리한다.
 규칙:
 - 각 줄은 반드시 "ㅇ ", "- ", "· " 중 하나로 시작한다. ㅇ=대주제(보통 1~2개), -=세부 항목, ·=구체 내용.
 - 문장은 "~ 점검", "~ 논의", "~ 검토", "~ 마련", "~ 수립"처럼 명사형으로 끝내고 마침표를 쓰지 않는다.
 - 메모에 없는 사실(숫자, 날짜, 기관명)을 지어내지 않는다. 메모의 숫자와 날짜는 그대로 쓴다.
+- 날짜는 "12월 8일(화)"처럼 쓴다. 사람 이름과 직급(팀장님 등)은 쓰지 않는다.
 - 전체 6~12줄. 설명, 머리말, 코드블록 없이 회의내용 줄만 출력한다.
 
 ${EX}
