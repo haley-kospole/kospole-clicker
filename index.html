@@ -16,6 +16,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 [hidden]{display:none!important}
 header{background:#111;color:#fff;padding:14px clamp(16px,3vw,32px);display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5}
 header h1{margin:0;font-size:26px;line-height:1.1}
+.brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+#brand{cursor:default;user-select:none}
+.ver{font-size:12px;color:#8a8a8a;letter-spacing:.01em}
+.egg{position:fixed;left:50%;top:84px;transform:translateX(-50%);background:#111;color:var(--mint);border:1px solid #2e6b4a;border-radius:999px;padding:10px 20px;font-size:15px;font-weight:700;z-index:20;box-shadow:0 6px 24px rgba(0,0,0,.25);animation:pop .25s ease-out}
+@keyframes pop{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
 header .acts{display:flex;gap:8px;flex-wrap:wrap}
 .go{background:var(--mint);color:#08311c;border:0;border-radius:10px;padding:0 22px;min-height:46px;font-weight:700;font-size:17px;cursor:pointer}
 .go:disabled{opacity:.6;cursor:wait}
@@ -53,6 +58,8 @@ textarea{resize:vertical;line-height:1.7}
 .inline{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .inline input{flex:1 1 200px}
 .sel{margin-top:10px;font-size:14px}
+.loaded{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#fff7e0;border:1px solid #f0d58a;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:14px}
+.loaded .btn{background:#fff;font-weight:700}
 .tip{background:#eafbf1;border:1px solid #9be6bd;border-radius:10px;padding:12px 14px;margin-bottom:12px}
 .tip p{margin:4px 0 10px;font-size:14px;color:#2f4a3b}
 .tip .btn{background:#fff}
@@ -71,6 +78,8 @@ details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;di
 .hist{list-style:none;margin:6px 0 0;padding:0;max-height:300px;overflow:auto}
 .hist li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .hist li span{flex:1}
+.hist .del{color:var(--mute)}
+.hist .del.arm{background:var(--red);color:#fff;border-color:var(--red)}
 .file{position:relative;display:inline-flex;align-items:center}
 .file input{position:absolute;opacity:0;width:1px;height:1px}
 /* 미리보기 */
@@ -103,7 +112,8 @@ details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;di
 </head>
 <body>
 <header>
-  <h1>회의록 딸깍</h1>
+  <div class="brand"><h1 id="brand">회의록 딸깍</h1><span class="ver" id="ver"></span></div>
+<div class="egg" id="egg" role="status" hidden>회의록은 딸깍, 퇴근은 칼같이 — Haley</div>
   <div class="acts">
     <button class="ghost" type="button" id="newBtn">새로 쓰기</button>
     <button class="ghost" type="button" id="installBtn" hidden>PC에 설치</button>
@@ -113,6 +123,7 @@ details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;di
 
 <main>
 <div class="form">
+<div class="loaded" id="loaded" hidden><span id="loadedTxt"></span><button class="btn" type="button" id="resetBtn2">새로 쓰기</button></div>
 
 <section>
   <h2>회의 개요</h2>
@@ -162,7 +173,7 @@ details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;di
   <h2>회의내용</h2>
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" id="tDirect" aria-selected="true" type="button">직접 입력</button>
-    <button class="tab" role="tab" id="tAi" aria-selected="false" type="button" disabled title="개발 중입니다">키워드로 초안 <span class="dev">개발 중입니다</span></button>
+    <button class="tab" role="tab" id="tAi" aria-selected="false" type="button" disabled title="개발 중입니다">키워드로 초안</button>
   </div>
   <div id="direct">
     <div class="marks">
@@ -187,8 +198,8 @@ details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;di
 
 <section>
   <details id="histBox">
-    <summary>작성 기록</summary>
-    <p class="small" style="margin:0">PDF로 저장한 회의록이 이 PC에 최근 50건까지 남아요. 불러와서 고쳐 쓰면 됩니다.</p>
+    <summary>작성 기록&nbsp;<span class="small" id="histCount" style="font-weight:400"></span></summary>
+    <p class="small" style="margin:0">PDF로 저장한 회의록이 이 PC에 최근 50건까지 남아요. 불러와서 고쳐 쓰고, 필요 없는 건 삭제하세요(삭제 → 삭제 확인).</p>
     <ul class="hist" id="hist"></ul>
   </details>
 </section>
@@ -226,7 +237,7 @@ details summary{cursor:pointer;font-weight:700;font-size:17px;min-height:42px;di
 <script src="lib/xlsx.full.min.js"></script>
 <script>
 {
-const CFG = Object.assign({proxyUrl:'', team:'ESG성과팀', place:'본사 인근 식당'}, window.APP_CONFIG || {});
+const CFG = Object.assign({version:'v1.1', released:'2026.12.16', proxyUrl:'', team:'ESG성과팀', place:'본사 인근 식당'}, window.APP_CONFIG || {});
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -498,18 +509,26 @@ $('pdfBtn').addEventListener('click', async () => {
 
 /* ---------- 작성 기록 ---------- */
 function renderHist(){
-  $('hist').innerHTML = history.length ? history.map((h,i) => `<li><span>${esc(h.fn.replace(/\.pdf$/,''))}<br><span class="small">${esc(h.s.purpose)}</span></span><button class="btn" type="button" data-h="${i}">불러오기</button></li>`).join('') : '<li><span class="small">아직 없어요.</span></li>';
+  $('hist').innerHTML = history.length ? history.map((h,i) => `<li><span>${esc(h.fn.replace(/\.pdf$/,''))}<br><span class="small">${esc(h.s.purpose)}</span></span><button class="btn" type="button" data-h="${i}">불러오기</button><button class="btn del" type="button" data-hd="${i}">삭제</button></li>`).join('') : '<li><span class="small">아직 없어요.</span></li>';
+  $('histCount').textContent = history.length ? `(${history.length}건)` : '';
 }
-$('hist').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b) return; load(history[+b.dataset.h].s); window.scrollTo({top:0}); });
+$('hist').addEventListener('click', e => {
+  const b = e.target.closest('[data-h]');
+  if (b) { const h = history[+b.dataset.h]; load(h.s); $('loadedTxt').textContent = `‘${h.fn.replace(/\.pdf$/,'')}’ 기록을 불러왔어요. 새 양식으로 쓰려면 새로 쓰기를 누르세요.`; $('loaded').hidden = false; window.scrollTo({top:0}); return; }
+  const d = e.target.closest('[data-hd]'); if (!d) return;
+  if (!d.dataset.arm) { d.dataset.arm = '1'; d.textContent = '삭제 확인'; d.classList.add('arm'); setTimeout(() => { if (d.isConnected) { delete d.dataset.arm; d.textContent = '삭제'; d.classList.remove('arm'); } }, 3000); return; }
+  history.splice(+d.dataset.hd, 1); LS.set('mm-history', history); renderHist();
+});
 
 /* ---------- 새로 쓰기 ---------- */
 let armT;
+function resetForm(){ load({place: settings.place, showRank: $('showRank').checked}); $('kw').value = ''; $('loaded').hidden = true; }
 $('newBtn').addEventListener('click', () => {
   const b = $('newBtn');
   if (!b.dataset.arm) { b.dataset.arm = '1'; b.textContent = '한 번 더 누르면 비워져요'; armT = setTimeout(() => { delete b.dataset.arm; b.textContent = '새로 쓰기'; }, 3000); return; }
-  clearTimeout(armT); delete b.dataset.arm; b.textContent = '새로 쓰기';
-  load({place: settings.place, showRank: $('showRank').checked}); $('kw').value = '';
+  clearTimeout(armT); delete b.dataset.arm; b.textContent = '새로 쓰기'; resetForm();
 });
+$('resetBtn2').addEventListener('click', resetForm);
 
 /* ---------- 설정 ---------- */
 $('team').value = settings.team; $('placeDef').value = settings.place;
@@ -556,6 +575,15 @@ let installEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });
 $('installBtn').addEventListener('click', async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('installBtn').hidden = true; });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/* ---------- 버전 · by Haley ---------- */
+$('ver').textContent = `${CFG.version} · ${CFG.released} 배포 · by Haley`;
+{ let n = 0, t, h;
+  $('brand').addEventListener('click', () => {
+    n++; clearTimeout(t); t = setTimeout(() => n = 0, 1500);
+    if (n >= 5) { n = 0; $('egg').hidden = false; clearTimeout(h); h = setTimeout(() => $('egg').hidden = true, 3000); }
+  });
+}
 
 /* ---------- 시작 ---------- */
 renderPresets(); renderHist();
