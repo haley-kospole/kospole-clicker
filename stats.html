@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>회의록 딸깍 · 성과 현황</title>
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#111;--mute:#5c5c5c;--line:#dcdcdc;--field:#f4f4f4;--mint:#b8f5d0;--green:#1f9d5c;--red:#b3261e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "맑은 고딕","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+[hidden]{display:none!important}
+header{background:#111;color:#fff;padding:14px clamp(16px,3vw,32px);display:flex;gap:10px 20px;align-items:baseline;flex-wrap:wrap}
+header h1{margin:0;font-size:26px;line-height:1.1}
+header a{color:#8a8a8a;font-size:13px}
+main{max-width:1100px;margin:0 auto;padding:24px clamp(16px,3vw,32px) 60px}
+input{background:var(--field);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:16px;min-height:44px}
+.btn{background:var(--mint);color:#08311c;border:0;border-radius:10px;padding:0 20px;min-height:44px;font-weight:700;cursor:pointer}
+.msg{font-size:14px;color:var(--red);margin:8px 0 0}
+.lock{max-width:380px;margin:40px auto;display:grid;gap:10px}
+.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0;border-radius:14px;overflow:hidden;margin-bottom:24px}
+.hero div{padding:18px 20px;background:var(--field)}
+.hero div:first-child{background:var(--mint)}
+.hero b{display:block;font-size:34px;line-height:1.1}
+.hero span{font-size:13px;color:var(--mute)}
+.base{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 24px;font-size:14px;color:var(--mute)}
+.base input{width:90px}
+h2{font-size:18px;margin:28px 0 10px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--mute);font-size:13px}
+.bar{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.bar i{display:block;height:8px;border-radius:4px;background:var(--green)}
+.note{font-size:13px;color:var(--mute);margin-top:20px}
+</style>
+</head>
+<body>
+<header><h1>성과 현황</h1><a href="./">← 회의록 딸깍으로</a></header>
+<main>
+  <form class="lock" id="lock">
+    <label for="pin">관리자 PIN</label>
+    <input type="password" id="pin" autocomplete="current-password" required>
+    <button class="btn" type="submit">보기</button>
+    <p class="msg" id="err" role="status"></p>
+  </form>
+
+  <div id="view" hidden>
+    <div class="hero" id="hero"></div>
+    <div class="base">
+      <label for="baseMin">기존 방식(HWP) 건당 작성 시간</label>
+      <input type="number" id="baseMin" min="1" max="120" value="10"> 분 기준으로 절감 시간을 계산해요.
+    </div>
+
+    <h2>월별 추이</h2>
+    <div class="scroll"><table id="months"></table></div>
+
+    <h2>부서별 활용</h2>
+    <div class="scroll"><table id="depts"></table></div>
+
+    <p class="note">작성 시간은 화면에서 처음 입력한 시점부터 PDF 저장까지예요(2시간 넘는 건 제외). AI 수정률은 '말로 쓰고 정리' 초안에서 최종본까지 바뀐 글자 비율로, 낮을수록 초안을 그대로 썼다는 뜻이에요. 회의 내용과 참석자 이름은 수집하지 않아요.</p>
+  </div>
+</main>
+<script src="config.js"></script>
+<script>
+{
+const CFG = window.APP_CONFIG || {};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SS = {get(k){try{return sessionStorage.getItem(k)}catch(e){return null}},set(k,v){try{sessionStorage.setItem(k,v)}catch(e){}}};
+const LSg = (k,d) => { try { return localStorage.getItem(k) ?? d; } catch(e) { return d; } };
+const mins = s => s == null ? '–' : (s / 60).toFixed(1) + '분';
+const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '–';
+let data = null;
+
+$('baseMin').value = LSg('mm-base', '10');
+$('baseMin').addEventListener('input', () => { try { localStorage.setItem('mm-base', $('baseMin').value); } catch(e) {} render(); });
+
+async function load(pin){
+  $('err').textContent = '';
+  try {
+    const r = await fetch(CFG.proxyUrl.replace(/\/$/, '') + '/stats', {headers:{'X-Pin': pin}});
+    if (r.status === 401) { $('err').textContent = 'PIN이 맞지 않아요.'; return; }
+    if (!r.ok) throw new Error(r.status);
+    data = await r.json(); SS.set('mm-pin', pin);
+    $('lock').hidden = true; $('view').hidden = false; render();
+  } catch (e) { $('err').textContent = '현황을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'; }
+}
+function saved(docs, avgSecs){
+  const base = Math.max(0, +$('baseMin').value || 0) * 60;
+  if (!docs || avgSecs == null) return null;
+  return Math.max(0, docs * (base - avgSecs) / 3600);
+}
+function render(){
+  const t = data.total || {};
+  const sv = saved(t.docs, t.avg_secs);
+  $('hero').innerHTML = [
+    [(t.docs || 0) + '건', '누적 회의록 작성'],
+    [sv == null ? '–' : sv.toFixed(1) + '시간', '누적 절감 시간 (추정)'],
+    [mins(t.avg_secs), '건당 평균 작성 시간'],
+    [(t.depts || 0) + '개', '참여 부서'],
+    [pct(t.docs_ai, t.docs), 'AI 정리 활용률']
+  ].map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('');
+
+  const ms = data.months || [];
+  $('months').innerHTML = '<tr><th>월</th><th>작성</th><th>부서</th><th>PC</th><th>평균 작성</th><th>절감(추정)</th><th>AI 활용</th><th>AI 수정률</th></tr>' +
+    (ms.length ? ms.map(m => { const s = saved(m.docs, m.avg_secs); return `<tr><td>${esc(m.month)}</td><td>${m.docs || 0}</td><td>${m.depts || 0}</td><td>${m.pcs || 0}</td><td>${mins(m.avg_secs)}</td><td>${s == null ? '–' : s.toFixed(1) + 'h'}</td><td>${pct(m.docs_ai, m.docs)}</td><td>${m.avg_edit == null ? '–' : m.avg_edit + '%'}</td></tr>`; }).join('')
+      : '<tr><td colspan="8">아직 기록이 없어요.</td></tr>');
+
+  const ds = data.depts || []; const max = Math.max(1, ...ds.map(d => d.docs));
+  $('depts').innerHTML = '<tr><th>부서</th><th>작성</th><th>평균 작성</th><th>AI 활용</th></tr>' +
+    (ds.length ? ds.map(d => `<tr><td>${esc(d.dept)}</td><td><span class="bar"><i style="width:${Math.round(80 * d.docs / max)}px"></i>${d.docs}</span></td><td>${mins(d.avg_secs)}</td><td>${pct(d.docs_ai, d.docs)}</td></tr>`).join('')
+      : '<tr><td colspan="4">아직 기록이 없어요.</td></tr>');
+}
+$('lock').addEventListener('submit', e => { e.preventDefault(); load($('pin').value.trim()); });
+const saved0 = SS.get('mm-pin'); if (saved0) load(saved0);
+}
+</script>
+</body>
+</html>

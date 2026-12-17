@@ -1,7 +1,7 @@
 // 회의록 딸깍 설정 — 관리자만 수정하세요.
 window.APP_CONFIG = {
   // 버전 · 배포일 — 배포할 때마다 이 두 줄만 고치세요. (화면 제목 옆에 표시)
-  version: "v1.2",
+  version: "v1.3",
   released: "2026.12.16",
 
   // Cloudflare Worker 주소 (예: https://kospole-ai.아이디.workers.dev)

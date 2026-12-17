@@ -161,6 +161,7 @@ details[open] summary{margin-bottom:8px}
       <button class="btn" type="button" id="resetRoster" hidden>공용 명단으로 되돌리기</button>
     </div>
     <p class="small">엑셀 열: 부서 · 성명 · 직급 (첫 행 제목). 올린 순서대로 나열되고 회의록 명단도 그 순서를 따릅니다.</p>
+    <p class="small">개선을 위해 작성 건수·작성 시간·파일명 부서만 익명으로 집계해요. 회의 내용과 참석자 이름은 수집하지 않아요.</p>
     <p class="msg" id="rosterMsg" role="status"></p>
   </details>
 </section>
@@ -247,7 +248,7 @@ details[open] summary{margin-bottom:8px}
 <script src="lib/xlsx.full.min.js"></script>
 <script>
 {
-const CFG = Object.assign({version:'v1.2', released:'2026.12.16', proxyUrl:'', team:'ESG성과팀', place:'본사 인근 식당'}, window.APP_CONFIG || {});
+const CFG = Object.assign({version:'v1.3', released:'2026.12.16', proxyUrl:'', team:'ESG성과팀', place:'본사 인근 식당'}, window.APP_CONFIG || {});
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -488,6 +489,7 @@ ${EX}
     if (!lines.length) throw {empty:true};
     prevBody = $('body').value; $('aiUndo').hidden = false;
     $('body').value = lines.join('\n'); update(); tab(false);
+    aiDraft = $('body').value; if (!startAt) startAt = Date.now(); track({type:'ai'});
     m.textContent = '초안을 넣었어요. 고칠 부분만 고치면 됩니다.';
   } catch (err) {
     m.className = 'msg err';
@@ -496,7 +498,7 @@ ${EX}
       : 'AI에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.';
   } finally { b.disabled = false; }
 });
-$('aiUndo').addEventListener('click', () => { if (prevBody == null) return; $('body').value = prevBody; prevBody = null; $('aiUndo').hidden = true; update(); tab(false); });
+$('aiUndo').addEventListener('click', () => { if (prevBody == null) return; $('body').value = prevBody; prevBody = null; aiDraft = null; $('aiUndo').hidden = true; update(); tab(false); });
 
 /* ---------- PDF ---------- */
 $('pdfBtn').addEventListener('click', async () => {
@@ -514,6 +516,9 @@ $('pdfBtn').addEventListener('click', async () => {
     await html2pdf().set({margin:0, filename:fileName(), image:{type:'jpeg', quality:0.96}, html2canvas:{scale:3, backgroundColor:'#ffffff', scrollX:0, scrollY:0}, jsPDF:{unit:'mm', format:'a4', orientation:'portrait'}, pagebreak:{mode:['avoid-all']}}).from(el).save();
     history = [{at: Date.now(), fn: fileName(), s: state()}, ...history.filter(h => h.fn !== fileName())].slice(0, 50);
     LS.set('mm-history', history); renderHist();
+    { const secs = startAt ? Math.round((Date.now() - startAt) / 1000) : null;
+      track({type:'pdf', dept: ($('team').value || '').trim(), secs: secs != null && secs <= 7200 ? secs : null, ai: !!aiDraft, edit_pct: aiDraft ? editPct(aiDraft, $('body').value) : null});
+      startAt = null; aiDraft = null; }
     msg.textContent = fileName() + ' 저장했어요. (다운로드 폴더)';
   } catch (err) { msg.className = 'msg err'; msg.textContent = 'PDF를 만들지 못했어요. 다시 눌러 주세요.'; }
   finally { btn.disabled = false; btn.textContent = 'PDF 저장'; }
@@ -526,7 +531,7 @@ function renderHist(){
 }
 $('hist').addEventListener('click', e => {
   const b = e.target.closest('[data-h]');
-  if (b) { const h = history[+b.dataset.h]; load(h.s); $('loadedTxt').textContent = `‘${h.fn.replace(/\.pdf$/,'')}’ 기록을 불러왔어요. 새 양식으로 쓰려면 새로 쓰기를 누르세요.`; $('loaded').hidden = false; window.scrollTo({top:0}); return; }
+  if (b) { const h = history[+b.dataset.h]; load(h.s); startAt = Date.now(); aiDraft = null; $('loadedTxt').textContent = `‘${h.fn.replace(/\.pdf$/,'')}’ 기록을 불러왔어요. 새 양식으로 쓰려면 새로 쓰기를 누르세요.`; $('loaded').hidden = false; window.scrollTo({top:0}); return; }
   const d = e.target.closest('[data-hd]'); if (!d) return;
   if (!d.dataset.arm) { d.dataset.arm = '1'; d.textContent = '삭제 확인'; d.classList.add('arm'); setTimeout(() => { if (d.isConnected) { delete d.dataset.arm; d.textContent = '삭제'; d.classList.remove('arm'); } }, 3000); return; }
   history.splice(+d.dataset.hd, 1); LS.set('mm-history', history); renderHist();
@@ -534,7 +539,7 @@ $('hist').addEventListener('click', e => {
 
 /* ---------- 새로 쓰기 ---------- */
 let armT;
-function resetForm(){ load({place: settings.place, showRank: $('showRank').checked}); $('kw').value = ''; $('loaded').hidden = true; }
+function resetForm(){ load({place: settings.place, showRank: $('showRank').checked}); $('kw').value = ''; $('loaded').hidden = true; startAt = null; aiDraft = null; }
 $('newBtn').addEventListener('click', () => {
   const b = $('newBtn');
   if (!b.dataset.arm) { b.dataset.arm = '1'; b.textContent = '한 번 더 누르면 비워져요'; armT = setTimeout(() => { delete b.dataset.arm; b.textContent = '새로 쓰기'; }, 3000); return; }
@@ -587,6 +592,25 @@ let installEvt = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });
 $('installBtn').addEventListener('click', async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('installBtn').hidden = true; });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/* ---------- 익명 사용 기록 (건수·작성 시간·부서명만, 회의 내용은 보내지 않음) ---------- */
+let clientId = LS.get('mm-client', null);
+if (!clientId) { clientId = 'c' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); LS.set('mm-client', clientId); }
+let startAt = null, aiDraft = null;
+function track(e){
+  if (!CFG.proxyUrl) return;
+  try { fetch(CFG.proxyUrl.replace(/\/$/, '') + '/log', {method:'POST', keepalive:true, headers:{'Content-Type':'text/plain'}, body: JSON.stringify({...e, client: clientId, ver: CFG.version})}).catch(() => {}); } catch(_) {}
+}
+document.querySelector('.form').addEventListener('input', () => { if (!startAt) startAt = Date.now(); });
+document.addEventListener('click', e => { if (!startAt && e.target.closest('.chip,[data-pre]')) startAt = Date.now(); });
+window.addEventListener('appinstalled', () => track({type:'install'}));
+function editPct(a, b){ // AI 초안 대비 최종 내용이 바뀐 비율(%)
+  a = a.replace(/\s+/g, ' ').trim().slice(0, 1500); b = b.replace(/\s+/g, ' ').trim().slice(0, 1500);
+  if (!a.length && !b.length) return 0;
+  let prev = Array.from({length: b.length + 1}, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) { const cur = [i]; for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j-1] + 1, prev[j-1] + (a[i-1] === b[j-1] ? 0 : 1)); prev = cur; }
+  return Math.round(100 * prev[b.length] / Math.max(a.length, b.length));
+}
 
 /* ---------- 버전 · by Haley ---------- */
 $('ver').textContent = `${CFG.version} · ${CFG.released} 배포 · by Haley`;
