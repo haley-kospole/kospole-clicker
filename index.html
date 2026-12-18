@@ -248,7 +248,7 @@ details[open] summary{margin-bottom:8px}
 <script src="lib/xlsx.full.min.js"></script>
 <script>
 {
-const CFG = Object.assign({version:'v1.3', released:'2026.12.16', proxyUrl:'', team:'ESG성과팀', place:'본사 인근 식당'}, window.APP_CONFIG || {});
+const CFG = Object.assign({version:'v1.4', released:'2026.12.18', proxyUrl:'', team:'ESG성과팀', place:'본사 인근 식당'}, window.APP_CONFIG || {});
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -271,11 +271,11 @@ const people = () => [...base(), ...mine];
 function todayStr(){ const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`; }
 
 /* ---------- 상태 저장/불러오기 ---------- */
-function state(){ return {purpose:$('purpose').value, date:$('date').value, time:$('time').value, place:$('place').value, body:$('body').value, sel:[...sel], chair:$('chair').value, showRank:$('showRank').checked}; }
+function state(){ return {purpose:$('purpose').value, date:$('date').value, time:$('time').value, place:$('place').value, body:$('body').value, sel:[...sel], chair:$('chair').value, chairManual, showRank:$('showRank').checked}; }
 function load(s){
   $('purpose').value = s.purpose || ''; $('date').value = s.date || todayStr(); $('time').value = s.time || '18:30';
   $('place').value = s.place ?? settings.place; $('body').value = s.body || '';
-  sel = Array.isArray(s.sel) ? s.sel.slice() : []; $('showRank').checked = s.showRank !== false;
+  sel = Array.isArray(s.sel) ? s.sel.slice() : []; $('showRank').checked = s.showRank !== false; chairManual = !!s.chairManual;
   renderGroups(); renderSel(s.chair); update();
 }
 
@@ -292,9 +292,18 @@ function fileName(){
 }
 
 /* ---------- 참석자 ---------- */
+// 직급 순서: 앞에 있을수록 먼저. 목록에 없는 직급은 맨 뒤(명단 순서 유지)
+const RANKS = ['대표이사','사장','부사장','본부장','상임이사','실장','단장','부장','팀장','차장','과장','대리','주임','사원'];
+const rankOf = p => { const i = RANKS.indexOf((p.r || '').trim()); return i < 0 ? RANKS.length : i; };
 function ordered(){
   const idx = new Map(people().map((p,i) => [pid(p), i]));
-  return sel.slice().sort((a,b) => (idx.has(a) ? idx.get(a) : 1e6 + sel.indexOf(a)) - (idx.has(b) ? idx.get(b) : 1e6 + sel.indexOf(b))).map(fromId);
+  const pos = id => idx.has(id) ? idx.get(id) : 1e6 + sel.indexOf(id);
+  const ps = sel.map(id => ({...fromId(id), _o: pos(id)}));
+  const byRank = (a,b) => rankOf(a) - rankOf(b) || a._o - b._o;
+  const groups = new Map();
+  ps.sort(byRank).forEach(p => { const k = p.d || ''; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); });
+  // 부서는 그 부서 최고 직급자 순서대로, 부서 안에서는 직급 순서대로
+  return [...groups.values()].flat().map(({_o, ...p}) => p);
 }
 function listText(){
   const g = new Map();
@@ -316,11 +325,12 @@ function renderGroups(){
   if (m.length) html += `<div class="grp"><b>직접 추가</b><div class="chips">${m.map(p => chip(p, true)).join('')}</div></div>`;
   box.innerHTML = html || (base().length || mine.length ? '<p class="empty">검색 결과가 없어요.</p>' : '<p class="empty">명단이 없어요. 설정에서 엑셀 명단을 올리거나 아래에서 직접 추가하세요.</p>');
 }
+let chairManual = false; // 주재자를 직접 고르기 전에는 최고 직급자가 자동 선택
 function renderSel(keepChair){
   const ps = ordered();
   $('selOut').innerHTML = ps.length ? `<b>${ps.length}명</b> · ${esc(listText())}` : '<span class="small">참석자를 눌러 선택하세요.</span>';
   $('saveRow').hidden = !ps.length;
-  const cur = keepChair || $('chair').value;
+  const cur = keepChair || (chairManual ? $('chair').value : null);
   $('chair').innerHTML = ps.map(p => `<option value="${esc(pid(p))}">${esc(full(p))}</option>`).join('') || '<option value="">(참석자 먼저 선택)</option>';
   if (cur && ps.some(p => pid(p) === cur)) $('chair').value = cur;
 }
@@ -405,7 +415,7 @@ function update(){
   clearTimeout(saveT); saveT = setTimeout(() => LS.set('mm-draft', state()), 300);
 }
 ['purpose','date','time','place','body'].forEach(id => $(id).addEventListener('input', update));
-$('chair').addEventListener('change', update);
+$('chair').addEventListener('change', () => { chairManual = true; update(); });
 $('showRank').addEventListener('change', () => { renderSel(); update(); });
 $('purpose').addEventListener('change', () => {
   const p = $('purpose').value.trim();
