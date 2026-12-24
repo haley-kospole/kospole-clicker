@@ -19,6 +19,9 @@ header h1{margin:0;font-size:26px;line-height:1.1}
 .brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 #brand{cursor:default;user-select:none}
 .ver{font-size:12px;color:#8a8a8a;letter-spacing:.01em}
+.conn{font-size:12px;color:#8a8a8a;display:inline-flex;align-items:center;gap:6px}
+.conn::before{content:'';width:8px;height:8px;border-radius:50%;background:#777}
+.conn.ok::before{background:#4ade80}.conn.bad{color:#ff9b93}.conn.bad::before{background:#ff6b5e}
 .egg{position:fixed;left:50%;top:84px;transform:translateX(-50%);background:#111;color:var(--mint);border:1px solid #2e6b4a;border-radius:999px;padding:10px 20px;font-size:15px;font-weight:700;z-index:20;box-shadow:0 6px 24px rgba(0,0,0,.25);animation:pop .25s ease-out}
 @keyframes pop{from{opacity:0;transform:translate(-50%,-6px)}to{opacity:1;transform:translate(-50%,0)}}
 header .acts{display:flex;gap:8px;flex-wrap:wrap}
@@ -121,7 +124,7 @@ details[open] summary{margin-bottom:8px}
 </head>
 <body>
 <header>
-  <div class="brand"><h1 id="brand">회의록 딸깍</h1><span class="ver" id="ver"></span></div>
+  <div class="brand"><h1 id="brand">회의록 딸깍</h1><span class="ver" id="ver"></span><span class="conn" id="conn"></span></div>
 <div class="egg" id="egg" role="status" hidden>회의록은 딸깍, 퇴근은 칼같이 — Haley</div>
   <div class="acts">
     <button class="ghost" type="button" id="newBtn">새로 쓰기</button>
@@ -248,7 +251,7 @@ details[open] summary{margin-bottom:8px}
 <script src="lib/xlsx.full.min.js"></script>
 <script>
 {
-const CFG = Object.assign({version:'v1.4', released:'2026.12.18', proxyUrl:'', team:'ESG성과팀', place:'본사 인근 식당'}, window.APP_CONFIG || {});
+const CFG = Object.assign({version:'v1.5', released:'2026.12.24', proxyUrl:'', team:'ESG성과팀', place:'본사 인근 식당'}, window.APP_CONFIG || {});
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -607,9 +610,36 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http')) naviga
 let clientId = LS.get('mm-client', null);
 if (!clientId) { clientId = 'c' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); LS.set('mm-client', clientId); }
 let startAt = null, aiDraft = null;
+// 보내기 실패하면 이 PC에 쌓아두었다가 다음에 다시 보냄
+const API_BASE = (CFG.proxyUrl || '').replace(/\/$/, '');
+function send(ev){
+  return fetch(API_BASE + '/log', {method:'POST', keepalive:true, headers:{'Content-Type':'text/plain'}, body: JSON.stringify(ev)})
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(j => { if (j && j.ok === false) throw new Error(j.reason || 'db'); });
+}
+function queue(){ return LS.get('mm-queue', []); }
 function track(e){
-  if (!CFG.proxyUrl) return;
-  try { fetch(CFG.proxyUrl.replace(/\/$/, '') + '/log', {method:'POST', keepalive:true, headers:{'Content-Type':'text/plain'}, body: JSON.stringify({...e, client: clientId, ver: CFG.version})}).catch(() => {}); } catch(_) {}
+  if (!API_BASE) return;
+  const ev = {...e, client: clientId, ver: CFG.version};
+  send(ev).then(() => { setConn(true); flush(); }).catch(() => { LS.set('mm-queue', [...queue(), ev].slice(-100)); setConn(false); });
+}
+let flushing = false;
+async function flush(){
+  if (flushing || !API_BASE) return; const q = queue(); if (!q.length) { setConn(connOk); return; }
+  flushing = true; const left = [];
+  for (const ev of q) { try { await send(ev); } catch(_) { left.push(ev); } }
+  LS.set('mm-queue', left); flushing = false; setConn(left.length === 0 ? true : false);
+}
+let connOk = null;
+function setConn(ok){
+  connOk = ok; const n = queue().length; const el = $('conn'); if (!el) return;
+  el.className = 'conn ' + (ok ? 'ok' : ok === false ? 'bad' : '');
+  el.textContent = ok ? (n ? `집계 연결됨 · 미전송 ${n}건` : '집계 연결됨') : ok === false ? `집계 서버 연결 안 됨${n ? ` · 미전송 ${n}건 보관 중` : ''}` : '연결 확인 중…';
+  el.title = ok ? '이 PC의 작성 건수가 현황판에 집계되고 있어요.' : '회사망에서 집계 서버(workers.dev)가 막혔거나 인터넷이 끊겼을 수 있어요. 기록은 이 PC에 보관했다가 연결되면 다시 보내요.';
+}
+function checkConn(){
+  if (!API_BASE) { const el = $('conn'); if (el) el.hidden = true; return; }
+  fetch(API_BASE + '/stats', {cache:'no-store'}).then(r => { setConn(r.status === 401 || r.ok); if (r.status === 401 || r.ok) flush(); }).catch(() => setConn(false));
 }
 document.querySelector('.form').addEventListener('input', () => { if (!startAt) startAt = Date.now(); });
 document.addEventListener('click', e => { if (!startAt && e.target.closest('.chip,[data-pre]')) startAt = Date.now(); });
@@ -632,6 +662,7 @@ $('ver').textContent = `${CFG.version} · ${CFG.released} 배포 · by Haley`;
 }
 
 /* ---------- 시작 ---------- */
+setConn(null); checkConn(); window.addEventListener('online', checkConn);
 renderPresets(); renderHist();
 const draft = LS.get('mm-draft', null);
 load(draft || {place: settings.place, date: todayStr()});
