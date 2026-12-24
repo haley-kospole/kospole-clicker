@@ -251,7 +251,7 @@ details[open] summary{margin-bottom:8px}
 <script src="lib/xlsx.full.min.js"></script>
 <script>
 {
-const CFG = Object.assign({version:'v1.5', released:'2026.12.24', proxyUrl:'', team:'ESG성과팀', place:'본사 인근 식당'}, window.APP_CONFIG || {});
+const CFG = Object.assign({version:'v1.6', released:'2026.12.24', proxyUrl:'', team:'ESG성과팀', place:'본사 인근 식당'}, window.APP_CONFIG || {});
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -621,7 +621,7 @@ function queue(){ return LS.get('mm-queue', []); }
 function track(e){
   if (!API_BASE) return;
   const ev = {...e, client: clientId, ver: CFG.version};
-  send(ev).then(() => { setConn(true); flush(); }).catch(() => { LS.set('mm-queue', [...queue(), ev].slice(-100)); setConn(false); });
+  send(ev).then(() => { setConn(true); flush(); }).catch(() => { LS.set('mm-queue', [...queue(), ev].slice(-200)); setConn(false); });
 }
 let flushing = false;
 async function flush(){
@@ -639,7 +639,17 @@ function setConn(ok){
 }
 function checkConn(){
   if (!API_BASE) { const el = $('conn'); if (el) el.hidden = true; return; }
-  fetch(API_BASE + '/stats', {cache:'no-store'}).then(r => { setConn(r.status === 401 || r.ok); if (r.status === 401 || r.ok) flush(); }).catch(() => setConn(false));
+  fetch(API_BASE + '/stats', {cache:'no-store'}).then(r => { const ok = r.status === 401 || r.ok; setConn(ok); if (ok) { flush(); backfill(); } }).catch(() => setConn(false));
+}
+// 집계가 시작되기 전에 이 PC에서 저장한 회의록(작성 기록)을 한 번만 소급 전송. 서버가 중복은 걸러냄
+function backfill(){
+  if (LS.get('mm-backfilled', false) || !history.length) return;
+  fetch(API_BASE + '/ping', {cache:'no-store'}).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j || !(j.v >= 3) || !j.db) return; // 소급 기능이 있는 서버에서만
+    const dept = ($('team').value || '').trim();
+    const evs = history.filter(h => h && h.at > 1e12).map(h => ({type:'pdf', client: clientId, dept, secs: null, ai: false, ver: 'backfill', at: h.at}));
+    LS.set('mm-queue', [...queue(), ...evs].slice(-200)); LS.set('mm-backfilled', true); flush();
+  }).catch(() => {});
 }
 document.querySelector('.form').addEventListener('input', () => { if (!startAt) startAt = Date.now(); });
 document.addEventListener('click', e => { if (!startAt && e.target.closest('.chip,[data-pre]')) startAt = Date.now(); });
